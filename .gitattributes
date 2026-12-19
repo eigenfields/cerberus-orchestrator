@@ -1,0 +1,7 @@
+# Repository text is stored LF and checked out LF.
+* text=auto eol=lf
+
+# Windows-only files keep CRLF on checkout: the VBA editor's Import expects CRLF in
+# a .bas module, and cmd.exe batch files are safest with CRLF.
+*.bas text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,162 @@
+########################################################################
+  CERBERUS -- refresh + global gate + two-phase PDW publish
+########################################################################
+########################################################################
+  CERBERUS  --  super-node refresh + GLOBAL GATE + two-phase PDW publish
+  started: 2026-12-16 15:30:04
+########################################################################
+======================================================================
+  SUPER-NODE REFRESH + GLOBAL GATE  (Phase 1)
+  AB_REV + PLMD + CoLF -> refresh/verify/save -> global gate
+======================================================================
+Visible: False   anchor: %TEMP%\_excel_attach_anchor.xlsx
+started: 2026-12-16 15:30:04
+----------------------------------------------------------------------
+[pre  ] OK   node present  DN_NS_AB_REV
+[pre  ] OK   node present  DN_HS_PLMD
+[pre  ] OK   node present  DN_HRIS_CoLF
+[pre  ] OK   no Excel session with a workbook open
+[excel] spawned Excel pid 18472 via anchor
+[node ] DN_NS_AB_REV: refresh -> calc -> save -> gate...
+[node ] DN_NS_AB_REV: GO in 184.3s
+[node ] DN_HS_PLMD: refresh -> calc -> save -> gate...
+[node ] DN_HS_PLMD: GO in 97.8s
+[node ] DN_HRIS_CoLF: refresh -> calc -> save -> gate...
+[node ] DN_HRIS_CoLF: GO in 56.4s
+----------------------------------------------------------------------
+  NODE             STATUS           GATE       TIME
+  DN_NS_AB_REV     GO               1        184.3s
+  DN_HS_PLMD       GO               1         97.8s
+  DN_HRIS_CoLF     GO               1         56.4s
+----------------------------------------------------------------------
+
+[valid] post-run validation (openpyxl, read-only)...
+[valid] OK   DN_NS_AB_REV: saved, gate D8=1, tables present
+[valid] OK   DN_HS_PLMD: saved, gate E22=1, tables present
+[valid] OK   DN_HRIS_CoLF: saved, gate D21=1, tables present
+
+======================================================================
+  GATE PASS in 401.8s -- all three super nodes refreshed clean,
+  saved, and gate==1. Cleared for the Phase-2 openpyxl publish.
+======================================================================
+
+========================================================================
+  GATE PASS -- cleared to publish (two-phase commit: stage all, then promote all)
+========================================================================
+  CoLF Threat-A self-test:
+    self-test: placement 8/8 PASS, validator 3/3 PASS
+
+
+====================================================================
+  PUBLISH REVENUE: DN_NS_AB_REV -> Revenue.xlsx
+====================================================================
+  node: C:\FPA\02_Cerebro\02_Nodes\DN_NS_AB_REV.xlsx
+  dest: C:\FPA\02_Cerebro\01_PDW\Financials\Forecasting\Revenue\Revenue.xlsx
+--------------------------------------------------------------------
+  staged sheets (rows incl header x cols):
+     m_rev_fcst                n x 23
+     w_rev_fcst                n x 12
+     GL Actuals                n x 4
+     ARBM                      n x 3
+     ARBA                      n x 4
+     MARBA                     n x 5
+     RBP                       n x 3
+--------------------------------------------------------------------
+  round-trip validation (staged == node table):
+  OK  m_rev_fcst                n data rows x 23 cols  TIES
+  OK  w_rev_fcst                n data rows x 12 cols  TIES
+  OK  GL Actuals                n data rows x 4 cols  TIES
+  OK  ARBM                      n data rows x 3 cols  TIES
+  OK  ARBA                      n data rows x 4 cols  TIES
+  OK  MARBA                     n data rows x 5 cols  TIES
+  OK  RBP                       n data rows x 3 cols  TIES
+
+
+====================================================================
+  PUBLISH PIPELINE: DN_HS_PLMD -> Pipeline.xlsx
+====================================================================
+  node: C:\FPA\02_Cerebro\02_Nodes\DN_HS_PLMD.xlsx
+  dest: C:\FPA\02_Cerebro\01_PDW\Pipeline\Pipeline.xlsx
+--------------------------------------------------------------------
+  staged sheets (rows incl header x cols):
+     Pipeline_Overview         n x 50
+     Qualified_Pipeline        n x 37
+     m_backlog_fcst            n x 45
+     w_backlog_fcst            n x 24
+--------------------------------------------------------------------
+  round-trip validation (staged == node table):
+  OK  Pipeline_Overview         n data rows x 50 cols  TIES
+  OK  Qualified_Pipeline        n data rows x 37 cols  TIES
+  OK  m_backlog_fcst            n data rows x 45 cols  TIES
+  OK  w_backlog_fcst            n data rows x 24 cols  TIES
+
+
+====================================================================
+  BUILD m_col_fcst  (pandas unify of m_fte_fcst + m_ic_fcst)
+====================================================================
+  FTE rows: n   IC rows: n   -> m_col_fcst rows: n
+  month cols (dynamic): 24 (Jan_2026..Dec_2027)
+  total cols: 42  = 15 dims + Pop + 2 base/burden + 24 months
+  Pop values: ['FTE', 'IC']
+  IC base/burden blank: True
+--------------------------------------------------------------------
+  validation (each Pop slice ties to its source table):
+  OK -- row counts dynamic, column order correct, both slices tie to source penny-for-penny, IC base/burden blank.
+
+====================================================================
+  BUILD w_col_fcst  (weekly spread; FTE clip[Start,Term] / IC full-month)
+====================================================================
+  holidays loaded (hol_cal.h_date): 34 dates
+  w_col_fcst rows: n   cols: 19 (... Pop, Month, week_end, wk_cost)
+  tie check: n grain keys, worst abs diff $0.0000000000
+  OK -- every person-month's weekly wk_cost sums to its monthly to the penny.
+
+====================================================================
+  ASSEMBLE CoL.xlsx  (openpyxl fresh-create, 6 sheets in order)
+====================================================================
+  dest: C:\FPA\02_Cerebro\01_PDW\Financials\Forecasting\Cost of Labor\CoL.xlsx
+  staged -> _staging_9624_CoL.xlsx   sheets: ['m_col_fcst', 'w_col_fcst', 'COL_ACTUALS', 'COL_BP', 'AVG_IC_COS', 'CARL']
+  validation (sheet order, derived round-trip, passthrough ties to node):
+       [validate_col split] staged-read   4.79s | node-read   0.10s | compare-derived  26.89s | compare-passthru   0.30s
+  OK -- CoL.xlsx staged + validated; derived sheets round-trip, 4 passthroughs tie to node.
+  ------------------------------------------------------------
+  CoLF INTERNAL STEP TIMING (diagnostic -- which step ate the time):
+     build_m_col_fcst  (opens node x2)                0.21s
+     validate_m_col_fcst  (opens node x2)             1.01s
+     load_holidays + build_w_col  (CPU spread)        0.28s
+     validate_w_col_fcst  (in-memory CPU)             0.19s
+     assemble_col_xlsx  (opens node x1 + WRITE)       2.59s
+     validate_col_xlsx  (reads staged x1 + node x1)    32.08s
+  (node is opened 6x total across CoL; Revenue/Pipeline open it 2x)
+
+========================================================================
+  ALL 3 STAGED + VALIDATED  ->  promoting (atomic os.replace each)
+========================================================================
+  promoted REVENUE   -> Revenue.xlsx
+  promoted PIPELINE  -> Pipeline.xlsx
+  promoted COL       -> CoL.xlsx
+
+########################################################################
+  CERBERUS COMPLETE -- gate PASS, all 3 PDW files advanced together: ['REVENUE', 'PIPELINE', 'COL']
+########################################################################
+
+########################################################################
+  TIMING REPORT  (how long each task took, this run)
+########################################################################
+  PHASE 1  refresh + global gate
+    DN_NS_AB_REV     GO            gate=1     184.3s
+    DN_HS_PLMD       GO            gate=1      97.8s
+    DN_HRIS_CoLF     GO            gate=1      56.4s
+    Phase 1 total                        401.8s  (6m 42s)
+  PHASE 2  two-phase PDW publish
+    REVENUE stage+validate                 4.2s
+    PIPELINE stage+validate                6.4s
+    COL stage+validate                    36.4s
+    promote-all                            0.0s
+  ------------------------------------------------------------------
+  END TO END                           448.8s  (7m 29s)
+########################################################################
+
+(exit code 0)
+  0 = published   10/20 = phase 1   30 = GATE HELD   40 = publish refused   50 = PARTIAL (reconcile)
+Press any key to continue . . .

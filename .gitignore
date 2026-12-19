@@ -1,0 +1,14 @@
+# Regenerable bytecode
+__pycache__/
+*.pyc
+
+# Excel lock files and local workbooks: the nodes and the warehouse hold data and
+# never belong in this repository.
+~$*
+*.xlsx
+*.xlsm
+*.csv
+
+# Local environment files
+*.env
+.env
